@@ -7,7 +7,7 @@
 </head><body><canvas id="c"></canvas>
 <script>
 const REPO="BroBordd/my-music",DIR="music",RAW=DIR+"/";
-const BUILD="2026-11-27T22:50:18Z";
+const BUILD="2026-11-27T22:53:26Z";
 const cv=document.getElementById("c"),X=cv.getContext("2d");
 // ---- the game's 5x7 pixel font (font.c)
 const GL="0E11111F111111,1E11111E11111E,0E11101010110E,1E11111111111E,1F10101E10101F,1F10101E101010,0E11101711110F,1111111F111111,0E04040404040E,0702020202120C,11121418141211,1010101010101F,111B1515111111,11191513111111,0E11111111110E,1E11111E101010,0E11111115120D,1E11111E141211,0F10100E01011E,1F040404040404,1111111111110E,11111111110A04,1111111515150A,11110A040A1111,11110A04040404,1F01020408101F,0E11131519110E,040C040404040E,0E11010204081F,1E01010E01011E,02060A121F0202,1F101E0101110E,0608101E11110E,1F010204080808,0E11110E11110E,0E11110F01020C,000000000C0408,00000000000C0C,04040404040004,0E110102040004,04040800000000,0000001F000000,19190204081313,000C0C000C0C00,0004041F040400,0C12140815120D".split(",").map(h=>[0,1,2,3,4,5,6].map(i=>parseInt(h.substr(i*2,2),16)));
@@ -59,7 +59,7 @@ function layout(){const ow=W,oh=H;dpr=window.devicePixelRatio||1;W=innerWidth;H=
 const LVT={1:"Simple Tests",2:"Short & Simple",3:"Longer & Introduced",4:"Cleaner & Better",5:"More Creative",6:"Special & Unique",7:"Interesting Catches",8:"More Juice"};
 const LVL={1:"Double Parted,Double Pitched,Long Noise,Semi Notes,Small Particles",
 2:"Bright Effort,Chaotic Embrace,Charming Doubt,Dry Pipe,Funny Struggle,Lazy Cupcake,Mixed Sights,Over There,Rejoice Overload,Rough Guide,Routine High,Soft Reward,Wake Up,Your Pace",
-3:"Dubious End,Silent Cutscene,Happy Tutorial,Reverse Claim,Royal Introduction,Warm Wave",
+3:"Dubious End,First Life,Happy Tutorial,Reverse Claim,Royal Introduction,Warm Wave",
 4:"Ascendant Soul,Caring Soul,Heavy Aideu,Heavy Condition,Sanity Game,Sweet Aideu,Unfinished Requiem",
 5:"For You,Fourth Life,Good News,High Opinion,Second Life,Third Life,Try Again",
 6:"Back Then,Compelling Matter,Domestic Glance,Euphoria Condition,Faint Devotion,Florent Opinion,Good Time,Picky Standards,Radiant Glee,Serious Nonsense",
