@@ -7,11 +7,11 @@
 </head><body><canvas id="c"></canvas>
 <script>
 const REPO="BroBordd/my-music",DIR="music",RAW=DIR+"/";
-const BUILD="2026-11-27T22:38:31Z";
+const BUILD="2026-11-27T22:45:18Z";
 const cv=document.getElementById("c"),X=cv.getContext("2d");
 // ---- the game's 5x7 pixel font (font.c)
-const GL="0E11111F111111,1E11111E11111E,0E11101010110E,1E11111111111E,1F10101E10101F,1F10101E101010,0E11101711110F,1111111F111111,0E04040404040E,0702020202120C,11121418141211,1010101010101F,111B1515111111,11191513111111,0E11111111110E,1E11111E101010,0E11111115120D,1E11111E141211,0F10100E01011E,1F040404040404,1111111111110E,11111111110A04,1111111515150A,11110A040A1111,11110A04040404,1F01020408101F,0E11131519110E,040C040404040E,0E11010204081F,1E01010E01011E,02060A121F0202,1F101E0101110E,0608101E11110E,1F010204080808,0E11110E11110E,0E11110F01020C,000000000C0408,00000000000C0C,04040404040004,0E110102040004,04040800000000,0000001F000000,19190204081313,000C0C000C0C00,0004041F040400".split(",").map(h=>[0,1,2,3,4,5,6].map(i=>parseInt(h.substr(i*2,2),16)));
-const GI=c=>{if(c>=65&&c<=90)return c-65;if(c>=48&&c<=57)return 26+c-48;return[44,46,33,63,39,45,37,58,43].indexOf(c)>=0?36+[44,46,33,63,39,45,37,58,43].indexOf(c):-1};
+const GL="0E11111F111111,1E11111E11111E,0E11101010110E,1E11111111111E,1F10101E10101F,1F10101E101010,0E11101711110F,1111111F111111,0E04040404040E,0702020202120C,11121418141211,1010101010101F,111B1515111111,11191513111111,0E11111111110E,1E11111E101010,0E11111115120D,1E11111E141211,0F10100E01011E,1F040404040404,1111111111110E,11111111110A04,1111111515150A,11110A040A1111,11110A04040404,1F01020408101F,0E11131519110E,040C040404040E,0E11010204081F,1E01010E01011E,02060A121F0202,1F101E0101110E,0608101E11110E,1F010204080808,0E11110E11110E,0E11110F01020C,000000000C0408,00000000000C0C,04040404040004,0E110102040004,04040800000000,0000001F000000,19190204081313,000C0C000C0C00,0004041F040400,0C12140815120D".split(",").map(h=>[0,1,2,3,4,5,6].map(i=>parseInt(h.substr(i*2,2),16)));
+const GI=c=>{if(c>=65&&c<=90)return c-65;if(c>=48&&c<=57)return 26+c-48;return[44,46,33,63,39,45,37,58,43,38].indexOf(c)>=0?36+[44,46,33,63,39,45,37,58,43,38].indexOf(c):-1};
 const tw=(s,c)=>s.length?s.length*6*c-c:0,th=c=>7*c;
 const rgb=(c,a=1)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
 const mix=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];
@@ -21,7 +21,7 @@ function T(s,x,y,cell,c){X.fillStyle=rgb(c);X.beginPath();s=String(s).toUpperCas
 function box(q,fill,line,la=1){F(q.x,q.y,q.w,q.h,line,la);F(q.x+bt,q.y+bt,q.w-2*bt,q.h-2*bt,fill)}
 const inr=(q,x,y)=>x>=q.x&&x<q.x+q.w&&y>=q.y&&y<q.y+q.h;
 // ---- state
-let ac,gain,an,fb,tracks=[],cur=-1,buf=null,rev=null,vsd=null,pos=0,dur=0,playing=false,src=null,lastT=0,vol=.65,st=0,loop=false,loadId=0,title="",smp=null;
+let ac,gain,an,fb,tracks=[],cur=-1,buf=null,rev=null,vsd=null,pos=0,dur=0,playing=false,src=null,lastT=0,vol=.65,st=0,loop=false,loadId=0,title="",smp=null,rows=[],open=new Set([8]);
 let loading=false,scrub=null,tgt=0,sp=0,gt=0,seekF=0,listScroll=0,listVel=0;
 const BANDS=24,EQR=16,LO=48,lvl=new Float32Array(BANDS),peak=new Float32Array(BANDS),hold=new Float32Array(BANDS),nv=new Float32Array(61),dr=[0,0,0],rg=[0,0,0];
 const rate=()=>Math.pow(2,st/12);
@@ -44,7 +44,19 @@ function layout(){const ow=W,oh=H;dpr=window.devicePixelRatio||1;W=innerWidth;H=
   R.list={x:ix,y,w:iw,h:lrows*rowh+2*bt};y+=R.list.h+pad;R.lane={x:ix,y,w:iw,h:laneH};y+=laneH+pad;R.hint={x:ix,y,w:iw,h:hintH};y+=hintH;R.piano={x:ix,y,w:iw,h:pianoH};
   win.h=R.piano.y+R.piano.h+pad-win.y;
   kw=Math.max(2,Math.floor(iw/nw));kx0=ix+Math.floor((iw-kw*nw)/2);scrollMax();if(SN.f.length)snowResize(ow,oh);else snowInit();}
-function scrollMax(){const m=Math.max(0,tracks.length*rowh-(R.list.h-2*bt));listScroll=Math.min(listScroll,m);return m}
+// ---- levels: groups in the track list (latest level first, tap a header to fold/unfold)
+const LVT={1:"Simple Tests",2:"Short & Simple",3:"Longer & Introduced",4:"Cleaner & Better",5:"More Creative",6:"Special & Unique",7:"Interesting Catches",8:"More Juice"};
+const LVL={1:"Double Parted,Double Pitched,Long Noise,Semi Notes,Small Particles",
+2:"Bright Effort,Chaotic Embrace,Charming Doubt,Dry Pipe,Funny Struggle,Lazy Cupcake,Mixed Sights,Over There,Rejoice Overload,Rough Guide,Routine High,Soft Reward,Wake Up,Your Pace",
+3:"Dubious End,Silent Cutscene,Happy Tutorial,Reverse Claim,Royal Introduction,Warm Wave",
+4:"Ascendant Soul,Caring Soul,Heavy Aideu,Heavy Condition,Sanity Game,Sweet Aideu,Unfinished Requiem",
+5:"For You,Fourth Life,Good News,High Opinion,Second Life,Third Life,Try Again",
+6:"Back Then,Compelling Matter,Domestic Glance,Euphoria Condition,Faint Devotion,Florent Opinion,Good Time,Picky Standards,Radiant Glee,Serious Nonsense",
+7:"Final Farewell,Intoxicated Genius,Whatever Happens,White Sky"};
+const LVMAP={};for(const k in LVL)LVL[k].split(",").forEach((n,j)=>LVMAP[n.toUpperCase()]=[+k,j]);
+function mkRows(){rows=[];let L=-1;tracks.forEach((t,i)=>{if(t.lv!==L){L=t.lv;rows.push({h:L,n:tracks.filter(x=>x.lv===L).length})}if(open.has(L))rows.push({i})});scrollMax()}
+function prep(){tracks.forEach(t=>{const m=LVMAP[String(t.name).toUpperCase()];t.lv=m?m[0]:8;t.o=m?m[1]:0});tracks.sort((a,b)=>b.lv-a.lv||a.o-b.o||(String(a.name)<String(b.name)?-1:1));mkRows()}
+function scrollMax(){const m=Math.max(0,rows.length*rowh-(R.list.h-2*bt));listScroll=Math.min(listScroll,m);return m}
 const wr=m=>({x:kx0+wIdx(m)*kw,y:R.piano.y,w:kw,h:R.piano.h}),br=m=>{const bw=Math.floor(kw*.62),bh=Math.floor(R.piano.h*.62),b=kx0+(wIdx(m-1)+1)*kw;return{x:b-Math.floor(bw/2),y:R.piano.y,w:bw,h:bh}};
 const keyAt=(x,y)=>{for(let m=LO;m<=hi;m++)if(!isW(m)&&inr(br(m),x,y))return m;for(let m=LO;m<=hi;m++)if(isW(m)&&inr(wr(m),x,y))return m;return-1};
 // ---- playback + tape scrub
@@ -58,7 +70,7 @@ function switchOver(){if(!buf||!el||scrub)return;const was=playing&&!el.paused;p
 function mkRev(){if(rev||!buf)return;rev=ac.createBuffer(buf.numberOfChannels,buf.length,buf.sampleRate);for(let c=0;c<buf.numberOfChannels;c++){const a=buf.getChannelData(c),b=rev.getChannelData(c);for(let i=0,n=a.length;i<n;i++)b[i]=a[n-1-i]}}
 function grain(v){const a=Math.abs(v);if(a<.04)return;const G=.07,t=ac.currentTime,b=v>0?buf:rev,off=v>0?pos:dur-pos,len=Math.min(G*a,b.duration-off-.001);if(len<=.005)return;
   const s=ac.createBufferSource(),gg=ac.createGain(),real=len/a,f=Math.min(.012,real/3);s.buffer=b;s.playbackRate.value=a;gg.gain.setValueAtTime(0,t);gg.gain.linearRampToValueAtTime(1,t+f);gg.gain.setValueAtTime(1,t+real-f);gg.gain.linearRampToValueAtTime(0,t+real);s.connect(gg);gg.connect(gain);s.start(t,off,len)}
-async function load(i,auto){const id=++loadId;loading=true;stopSrc();dropEl();playing=false;cur=i;buf=rev=vsd=smp=null;pos=0;dur=0;scrub=null;title=tracks[i].name;ctx();
+async function load(i,auto){const id=++loadId;loading=true;stopSrc();dropEl();playing=false;cur=i;if(!open.has(tracks[i].lv)){open.add(tracks[i].lv);mkRows()}buf=rev=vsd=smp=null;pos=0;dur=0;scrub=null;title=tracks[i].name;ctx();
   const url=RAW+encodeURIComponent(tracks[i].file),e=new Audio();el=e;e.crossOrigin="anonymous";e.preload="auto";e.loop=loop;e.preservesPitch=e.mozPreservesPitch=e.webkitPreservesPitch=false;e.src=url;
   elNode=ac.createMediaElementSource(e);elNode.connect(gain);
   e.onloadedmetadata=()=>{if(id===loadId&&!buf&&isFinite(e.duration))dur=e.duration};
@@ -117,7 +129,7 @@ const up=e=>{const k=grabs.get(e.pointerId);if(!k)return;grabs.delete(e.pointerI
   else if(k.t==="loop"&&inside&&inr(R.loop,x,y)){loop=!loop;if(src)src.loop=loop;if(el)el.loop=loop}
   else if(k.t==="seek"&&scrub&&scrub.plain){scrub=null;if(inside&&el){const t=Math.min(dur-.01,Math.max(0,fx(R.seek,x)*dur));el.currentTime=t;pos=t}switchOver()}
   else if(k.t==="seek"&&scrub){const w=scrub.was;scrub=null;if(inside){pos=Math.min(dur-.01,Math.max(0,fx(R.seek,x)*dur))}if(w)play()}
-  else if(k.t==="list"){if(k.moved){if(performance.now()-k.lt>90)listVel=0;const cap=9*rowh*12;listVel=Math.max(-cap,Math.min(cap,listVel))}else if(inside&&k.row>=0&&k.row<tracks.length&&k.row!==cur)load(k.row,true)}
+  else if(k.t==="list"){if(k.moved){if(performance.now()-k.lt>90)listVel=0;const cap=9*rowh*12;listVel=Math.max(-cap,Math.min(cap,listVel))}else if(inside&&k.row>=0&&k.row<rows.length){const rw=rows[k.row];if(rw.h){open.has(rw.h)?open.delete(rw.h):open.add(rw.h);mkRows()}else if(rw.i!==cur)load(rw.i,true)}}
   else if(k.t==="key")noteOff(e.pointerId)};
 cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
 cv.addEventListener("wheel",e=>{e.preventDefault();listVel=Math.max(-9*rowh*12,Math.min(9*rowh*12,listVel+e.deltaY*(e.deltaMode?40:1)*5))},{passive:false});
@@ -169,7 +181,9 @@ function draw(dt){X.clearRect(0,0,W,H);snowDraw();F(win.x,win.y,win.w,win.h,WH,.
   // list
   {const r=R.list;F(r.x,r.y,r.w,r.h,WH,.67);F(r.x+bt,r.y+bt,r.w-2*bt,r.h-2*bt,DARK);X.save();X.beginPath();X.rect(r.x+bt,r.y+bt,r.w-2*bt,r.h-2*bt);X.clip();
    if(!tracks.length)T("NO FLAC FILES FOUND",r.x+pad,r.y+bt+Math.floor((rowh-th(c2))/2),c2,GREY);
-   tracks.forEach((t,i)=>{const ry=r.y+bt+i*rowh-listScroll;if(ry+rowh<r.y||ry>r.y+r.h)return;const sel=i===cur,pr=[...grabs.values()].some(k=>k.t==="list"&&!k.moved&&k.row===i);
+   rows.forEach((rw,ri)=>{const ry=r.y+bt+ri*rowh-listScroll;if(ry+rowh<r.y||ry>r.y+r.h)return;const pr=[...grabs.values()].some(k=>k.t==="list"&&!k.moved&&k.row===ri);
+    if(rw.h){const op=open.has(rw.h),ty4=ry+Math.floor((rowh-th(c2))/2),cn=String(rw.n);F(r.x+bt,ry,r.w-2*bt,rowh,pr?[44,52,98]:op?[32,38,74]:[22,26,52]);T(op?"-":"+",r.x+pad,ty4,c2,HELD);T("LEVEL "+rw.h+" - "+LVT[rw.h],r.x+pad+6*c2+pad,ty4,c2,op?WH:[190,200,255]);T(cn,r.x+r.w-bt-3-pad-tw(cn,c2),ty4,c2,GREY);return}
+    const i=rw.i,t=tracks[i],sel=i===cur;
     const ld=sel&&loading;if(pr)F(r.x+bt,ry,r.w-2*bt,rowh,[38,46,84]);else if(ld)F(r.x+bt,ry,r.w-2*bt,rowh,[52,56,74]);else if(sel)F(r.x+bt,ry,r.w-2*bt,rowh,[40,44,84]);const mk=Math.max(2,Math.round(3*u));if(sel)F(r.x+pad,ry+Math.floor((rowh-mk)/2),mk,mk,ld?GREY:HELD);
      const tx2=r.x+pad+mk+pad,ty3=ry+Math.floor((rowh-th(c2))/2);T(t.name,tx2,ty3,c2,ld?GREY:WH);
      if(ld){const sq=Math.max(2,Math.round(th(c2)/5)),sx=tx2+tw(t.name,c2)+pad,sy=ry+Math.floor((rowh-3*sq)/2),head=Math.floor(performance.now()/90)%8,P=[[0,0],[1,0],[2,0],[2,1],[2,2],[1,2],[0,2],[0,1]];
@@ -218,5 +232,5 @@ cv.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
 (async function(){layout();
   try{const r=await fetch(`https://api.github.com/repos/${REPO}/contents/${DIR}`);if(!r.ok)throw 0;tracks=(await r.json()).filter(f=>/\.flac$/i.test(f.name)).map(f=>({file:f.name,name:f.name.slice(0,-5).replace(/_/g," ").toUpperCase()}))}
   catch(e){try{tracks=await(await fetch("tracks.json")).json()}catch(_){}}
-  layout();requestAnimationFrame(tick)})();
+  prep();layout();requestAnimationFrame(tick)})();
 </script></body></html>
