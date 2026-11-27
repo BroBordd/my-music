@@ -7,7 +7,7 @@
 </head><body><canvas id="c"></canvas>
 <script>
 const REPO="BroBordd/my-music",DIR="music",RAW=DIR+"/";
-const BUILD="2026-11-27T13:11:14Z";
+const BUILD="2026-11-27T22:38:31Z";
 const cv=document.getElementById("c"),X=cv.getContext("2d");
 // ---- the game's 5x7 pixel font (font.c)
 const GL="0E11111F111111,1E11111E11111E,0E11101010110E,1E11111111111E,1F10101E10101F,1F10101E101010,0E11101711110F,1111111F111111,0E04040404040E,0702020202120C,11121418141211,1010101010101F,111B1515111111,11191513111111,0E11111111110E,1E11111E101010,0E11111115120D,1E11111E141211,0F10100E01011E,1F040404040404,1111111111110E,11111111110A04,1111111515150A,11110A040A1111,11110A04040404,1F01020408101F,0E11131519110E,040C040404040E,0E11010204081F,1E01010E01011E,02060A121F0202,1F101E0101110E,0608101E11110E,1F010204080808,0E11110E11110E,0E11110F01020C,000000000C0408,00000000000C0C,04040404040004,0E110102040004,04040800000000,0000001F000000,19190204081313,000C0C000C0C00,0004041F040400".split(",").map(h=>[0,1,2,3,4,5,6].map(i=>parseInt(h.substr(i*2,2),16)));
@@ -21,7 +21,7 @@ function T(s,x,y,cell,c){X.fillStyle=rgb(c);X.beginPath();s=String(s).toUpperCas
 function box(q,fill,line,la=1){F(q.x,q.y,q.w,q.h,line,la);F(q.x+bt,q.y+bt,q.w-2*bt,q.h-2*bt,fill)}
 const inr=(q,x,y)=>x>=q.x&&x<q.x+q.w&&y>=q.y&&y<q.y+q.h;
 // ---- state
-let ac,gain,an,fb,tracks=[],cur=-1,buf=null,rev=null,vsd=null,pos=0,dur=0,playing=false,src=null,lastT=0,vol=.65,st=0,loop=false,loadId=0,title="";
+let ac,gain,an,fb,tracks=[],cur=-1,buf=null,rev=null,vsd=null,pos=0,dur=0,playing=false,src=null,lastT=0,vol=.65,st=0,loop=false,loadId=0,title="",smp=null;
 let loading=false,scrub=null,tgt=0,sp=0,gt=0,seekF=0,listScroll=0,listVel=0;
 const BANDS=24,EQR=16,LO=48,lvl=new Float32Array(BANDS),peak=new Float32Array(BANDS),hold=new Float32Array(BANDS),nv=new Float32Array(61),dr=[0,0,0],rg=[0,0,0];
 const rate=()=>Math.pow(2,st/12);
@@ -58,7 +58,7 @@ function switchOver(){if(!buf||!el||scrub)return;const was=playing&&!el.paused;p
 function mkRev(){if(rev||!buf)return;rev=ac.createBuffer(buf.numberOfChannels,buf.length,buf.sampleRate);for(let c=0;c<buf.numberOfChannels;c++){const a=buf.getChannelData(c),b=rev.getChannelData(c);for(let i=0,n=a.length;i<n;i++)b[i]=a[n-1-i]}}
 function grain(v){const a=Math.abs(v);if(a<.04)return;const G=.07,t=ac.currentTime,b=v>0?buf:rev,off=v>0?pos:dur-pos,len=Math.min(G*a,b.duration-off-.001);if(len<=.005)return;
   const s=ac.createBufferSource(),gg=ac.createGain(),real=len/a,f=Math.min(.012,real/3);s.buffer=b;s.playbackRate.value=a;gg.gain.setValueAtTime(0,t);gg.gain.linearRampToValueAtTime(1,t+f);gg.gain.setValueAtTime(1,t+real-f);gg.gain.linearRampToValueAtTime(0,t+real);s.connect(gg);gg.connect(gain);s.start(t,off,len)}
-async function load(i,auto){const id=++loadId;loading=true;stopSrc();dropEl();playing=false;cur=i;buf=rev=vsd=null;pos=0;dur=0;scrub=null;title=tracks[i].name;ctx();
+async function load(i,auto){const id=++loadId;loading=true;stopSrc();dropEl();playing=false;cur=i;buf=rev=vsd=smp=null;pos=0;dur=0;scrub=null;title=tracks[i].name;ctx();
   const url=RAW+encodeURIComponent(tracks[i].file),e=new Audio();el=e;e.crossOrigin="anonymous";e.preload="auto";e.loop=loop;e.preservesPitch=e.mozPreservesPitch=e.webkitPreservesPitch=false;e.src=url;
   elNode=ac.createMediaElementSource(e);elNode.connect(gain);
   e.onloadedmetadata=()=>{if(id===loadId&&!buf&&isFinite(e.duration))dur=e.duration};
@@ -71,7 +71,27 @@ function parseVsd(ab){const d=new DataView(ab);if(d.getUint32(0,true)!==0x314453
   for(let i=0;i<n;i++,o+=8){let p=d.getUint8(o+6);while(p<48)p+=12;while(p>=109)p-=12;const du=Math.max(30,d.getUint16(o+4,true));md=Math.max(md,du);N.push([d.getUint32(o,true)/1e3,du/1e3,p,d.getUint8(o+7)/255])}
   for(let i=0;i<m;i++,o+=6)H.push([d.getUint32(o,true)/1e3,Math.min(2,d.getUint8(o+4)),d.getUint8(o+5)/255]);N.sort((a,b)=>a[0]-b[0]);H.sort((a,b)=>a[0]-b[0]);return{N,H,md:md/1e3}}
 // ---- the little keyboard synth
-const voices=new Map();function noteOn(id,m){noteOff(id);ctx();const o=ac.createOscillator(),e=ac.createGain();o.type="triangle";o.frequency.value=440*Math.pow(2,(m-69)/12);e.gain.setValueAtTime(0,ac.currentTime);e.gain.linearRampToValueAtTime(.3,ac.currentTime+.01);o.connect(e);e.connect(gain);o.start();voices.set(id,{o,e,m})}
+const voices=new Map();// lead sample: the song's own best solo-ish note (top voice, long, few drum hits under it), cut from the decoded audio
+function domP(ch,a,L,sr,p){const n=Math.min(Math.floor(L*.6),Math.floor(sr*.25)),o=a+Math.floor(L*.2);if(n<256)return p;let bp=p,bm=-1;
+  for(let q=p-12;q<=p+12;q+=.25){const w=2*Math.PI*440*Math.pow(2,(q-69)/12)/sr,k=2*Math.cos(w);let s1=0,s2=0;
+    for(let i=0;i<n;i++){const x=ch[o+i]*(.5-.5*Math.cos(2*Math.PI*i/n)),s0=x+k*s1-s2;s2=s1;s1=s0}
+    const m=s1*s1+s2*s2-k*s1*s2;if(m>bm){bm=m;bp=q}}return bp}
+function mkSmp(){if(!buf||!vsd||!vsd.N.length)return null;const N=vsd.N,H=vsd.H,C=[];
+  for(let pass=0;pass<2&&!C.length;pass++){
+    for(const n of N){const t=n[0],d=Math.min(n[1],1.5);if(d<(pass?.12:.3))continue;const e=t+d;let top=true,cnt=0;
+      for(const o of N){if(o===n)continue;if(o[0]<e&&o[0]+o[1]>t+.05){cnt++;if(o[2]>n[2])top=false}}
+      if(!pass&&(!top||cnt>3))continue;let hits=0;for(const h of H)if(h[0]>=t&&h[0]<e)hits++;
+      C.push({t,d,p:n[2],sc:d*n[3]/(1+hits*.5+cnt*.3)})}}
+  if(!C.length)return null;C.sort((x,y)=>y.sc-x.sc);const sr=buf.sampleRate,ch0=buf.getChannelData(0);let best=null,fb=null;
+  for(const c of C.slice(0,12)){const a=Math.floor(c.t*sr),L=Math.min(buf.length-a,Math.floor(c.d*sr));if(L<sr*.1)continue;const dp=domP(ch0,a,L,sr,c.p);
+    if(!fb)fb={c,a,L,dp};if(Math.abs(dp-c.p)<=.5){best={c,a,L,dp};break}}
+  best=best||fb;if(!best)return null;const{c,a,L,dp}=best;
+  const b=ac.createBuffer(buf.numberOfChannels,L,sr);for(let i=0;i<b.numberOfChannels;i++)b.getChannelData(i).set(buf.getChannelData(i).subarray(a,a+L));
+  return{b,p:dp,ls:L/sr*.3,le:L/sr*.95}}
+function noteOn(id,m){noteOff(id);ctx();if(smp===null&&buf&&vsd)smp=mkSmp()||0;const e=ac.createGain();let o;
+  if(smp){o=ac.createBufferSource();o.buffer=smp.b;o.loop=true;o.loopStart=smp.ls;o.loopEnd=smp.le;o.playbackRate.value=Math.pow(2,(m-smp.p)/12)}
+  else{o=ac.createOscillator();o.type="triangle";o.frequency.value=440*Math.pow(2,(m-69)/12)}
+  e.gain.setValueAtTime(0,ac.currentTime);e.gain.linearRampToValueAtTime(.3,ac.currentTime+.01);o.connect(e);e.connect(gain);o.start();voices.set(id,{o,e,m})}
 function noteOff(id){const v=voices.get(id);if(!v)return;v.e.gain.cancelScheduledValues(ac.currentTime);v.e.gain.setValueAtTime(v.e.gain.value,ac.currentTime);v.e.gain.linearRampToValueAtTime(0,ac.currentTime+.12);v.o.stop(ac.currentTime+.15);voices.delete(id)}
 const held=m=>{for(const v of voices.values())if(v.m===m)return true;return false};
 // ---- input
