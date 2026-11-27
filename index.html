@@ -7,7 +7,7 @@
 </head><body><canvas id="c"></canvas>
 <script>
 const REPO="BroBordd/my-music",DIR="music",RAW=DIR+"/";
-const BUILD="2026-11-27T22:47:39Z";
+const BUILD="2026-11-27T22:50:18Z";
 const cv=document.getElementById("c"),X=cv.getContext("2d");
 // ---- the game's 5x7 pixel font (font.c)
 const GL="0E11111F111111,1E11111E11111E,0E11101010110E,1E11111111111E,1F10101E10101F,1F10101E101010,0E11101711110F,1111111F111111,0E04040404040E,0702020202120C,11121418141211,1010101010101F,111B1515111111,11191513111111,0E11111111110E,1E11111E101010,0E11111115120D,1E11111E141211,0F10100E01011E,1F040404040404,1111111111110E,11111111110A04,1111111515150A,11110A040A1111,11110A04040404,1F01020408101F,0E11131519110E,040C040404040E,0E11010204081F,1E01010E01011E,02060A121F0202,1F101E0101110E,0608101E11110E,1F010204080808,0E11110E11110E,0E11110F01020C,000000000C0408,00000000000C0C,04040404040004,0E110102040004,04040800000000,0000001F000000,19190204081313,000C0C000C0C00,0004041F040400,0C12140815120D".split(",").map(h=>[0,1,2,3,4,5,6].map(i=>parseInt(h.substr(i*2,2),16)));
@@ -32,16 +32,27 @@ let win={x:0,y:0,w:0,h:0},W,H,u,bt,pad,g,cell,c2,cb,R={},hi,nw,kw,kx0,eq={},rowh
 const WI=[0,-1,1,-1,2,3,-1,4,-1,5,-1,6],isW=m=>WI[m%12]>=0,wIdx=m=>((m-LO)/12|0)*7+WI[m%12];
 function layout(){const ow=W,oh=H;dpr=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;X.setTransform(dpr,0,0,dpr,0,0);
   u=Math.min(W,H)/360;const I=Math.round;bt=Math.max(1,I(1.5*u));pad=Math.max(3,I(6*u));g=Math.max(2,I(3*u));cell=Math.max(2,I(1.7*u));c2=Math.max(2,I(1.3*u));cb=Math.max(8,I(14*u));
-  const m=Math.max(4,I(8*u));hi=W<H?96:108;nw=wIdx(hi)+1;const hdr=pad+th(cell)+cell*2+th(cell)+pad,laneH=th(c2)+g+I(28*u),hintH=th(c2)+g,ctrl=Math.max(18,I(28*u));rowh=Math.max(th(c2)+4,I(18*u));
-  let pianoH=I(80*u),eqH=I(110*u);lrows=4;const fixed=hdr+pad+ctrl+pad+ctrl+pad+pad+laneH+pad+hintH+pad,avail=H-2*m;let full=fixed+eqH+pianoH+lrows*rowh+2*bt;
-  while(full>avail&&lrows>2){lrows--;full-=rowh}
-  if(full>avail){let cut=full-avail;const e=Math.min(cut,eqH-I(30*u));eqH-=e;cut-=e;pianoH-=cut;full=avail}
-  eq.gap=1;eq.q=Math.max(2,Math.floor((eqH-(EQR-1))/EQR));eqH=EQR*eq.q+EQR-1;
-  win={x:m,y:Math.floor((H-full)/2),w:W-2*m,h:full};const ix=win.x+pad,iw=win.w-2*pad;let y=win.y+hdr;
-  eq.bg=Math.max(1,Math.floor(eq.q/3));eq.bw=Math.max(1,Math.floor((iw-(BANDS-1)*eq.bg)/BANDS));const ew=BANDS*eq.bw+(BANDS-1)*eq.bg;eq.x=ix+Math.floor((iw-ew)/2);eq.y=y;eq.h=eqH;y+=eqH+pad;
-  R.pause={x:ix,y,w:ctrl,h:ctrl};const sw=iw-ctrl-g*2,half=Math.floor((sw-g*2)/2);R.vol={x:ix+ctrl+g*2,y,w:half,h:ctrl};R.pit={x:R.vol.x+half+g*2,y,w:sw-half-g*2,h:ctrl};y+=ctrl+pad;
-  const lw=cb+g*2+tw("LOOP",c2)+pad;R.loop={x:ix+iw-lw,y,w:lw,h:ctrl};R.seek={x:ix,y,w:iw-lw-g*2,h:ctrl};y+=ctrl+pad;
-  R.list={x:ix,y,w:iw,h:lrows*rowh+2*bt};y+=R.list.h+pad;R.lane={x:ix,y,w:iw,h:laneH};y+=laneH+pad;R.hint={x:ix,y,w:iw,h:hintH};y+=hintH;R.piano={x:ix,y,w:iw,h:pianoH};
+  const m=Math.max(4,I(8*u)),land=W>H;hi=land?108:96;nw=wIdx(hi)+1;const hdr=pad+th(cell)+cell*2+th(cell)+pad,laneH=th(c2)+g+I(28*u),hintH=th(c2)+g,ctrl=Math.max(18,I(28*u));rowh=Math.max(th(c2)+4,I(18*u));
+  const fh=2*th(c2)+g*5,avail=H-2*m-fh,ix=m+pad,iw=W-2*m-2*pad;let pianoH=I(80*u),eqH=I(110*u),full;
+  const place=(x,y,cw)=>{eq.bg=Math.max(1,Math.floor(eq.q/3));eq.bw=Math.max(1,Math.floor((cw-(BANDS-1)*eq.bg)/BANDS));const ew=BANDS*eq.bw+(BANDS-1)*eq.bg;eq.x=x+Math.floor((cw-ew)/2);eq.y=y;eq.h=eqH;y+=eqH+pad;
+    R.pause={x,y,w:ctrl,h:ctrl};const sw=cw-ctrl-g*2,half=Math.floor((sw-g*2)/2);R.vol={x:x+ctrl+g*2,y,w:half,h:ctrl};R.pit={x:R.vol.x+half+g*2,y,w:sw-half-g*2,h:ctrl};y+=ctrl+pad;
+    const lw=cb+g*2+tw("LOOP",c2)+pad;R.loop={x:x+cw-lw,y,w:lw,h:ctrl};R.seek={x,y,w:cw-lw-g*2,h:ctrl};return y+ctrl+pad};
+  const eqFit=()=>{eq.gap=1;eq.q=Math.max(2,Math.floor((eqH-(EQR-1))/EQR));eqH=EQR*eq.q+EQR-1};
+  if(!land){ // portrait: one column; every spare pixel of height goes to the track list
+    const fixed=hdr+pad+ctrl+pad+ctrl+pad+pad+laneH+pad+hintH+pad;
+    lrows=Math.max(2,Math.floor((avail-fixed-eqH-pianoH-2*bt)/rowh));full=fixed+eqH+pianoH+lrows*rowh+2*bt;
+    if(full>avail){let cut=full-avail;const e=Math.min(cut,eqH-I(30*u));eqH-=e;cut-=e;pianoH-=cut;full=avail}
+    eqFit();win={x:m,y:Math.floor((H-fh-full)/2),w:W-2*m,h:full};
+    let y=place(ix,win.y+hdr,iw);
+    R.list={x:ix,y,w:iw,h:lrows*rowh+2*bt};y+=R.list.h+pad;R.lane={x:ix,y,w:iw,h:laneH};y+=laneH+pad;R.hint={x:ix,y,w:iw,h:hintH};y+=hintH;R.piano={x:ix,y,w:iw,h:pianoH};
+  }else{ // landscape: controls + eq + lanes on the left, track list on the right, keyboard across the bottom
+    const cw=Math.floor(iw*.44),rest=hdr+pad+ctrl+pad+ctrl+pad+laneH+pad+hintH+pad,eqMin=EQR*3-1;pianoH=I(70*u);eqH=avail-rest-pianoH;
+    if(eqH<eqMin){pianoH=Math.max(I(32*u),pianoH-(eqMin-eqH));eqH=eqMin}eqH=Math.min(eqH,I(110*u));eqFit();
+    full=rest+pianoH+eqH;win={x:m,y:Math.floor((H-fh-full)/2),w:W-2*m,h:full};
+    const yl=place(ix,win.y+hdr,cw);R.lane={x:ix,y:yl,w:cw,h:laneH};const yb=yl+laneH+pad,top=win.y+pad;
+    lrows=Math.max(2,Math.floor((yl+laneH-top-2*bt)/rowh));R.list={x:ix+cw+pad*2,y:top,w:iw-cw-pad*2,h:lrows*rowh+2*bt};
+    R.hint={x:ix,y:yb,w:iw,h:hintH};R.piano={x:ix,y:yb+hintH,w:iw,h:pianoH};
+  }
   win.h=R.piano.y+R.piano.h+pad-win.y;
   kw=Math.max(2,Math.floor(iw/nw));kx0=ix+Math.floor((iw-kw*nw)/2);scrollMax();if(SN.f.length)snowResize(ow,oh);else snowInit();}
 // ---- levels: groups in the track list (latest level first, tap a header to fold/unfold)
