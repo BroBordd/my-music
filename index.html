@@ -7,7 +7,7 @@
 </head><body><canvas id="c"></canvas>
 <script>
 const REPO="BroBordd/my-music",DIR="music",RAW=DIR+"/";
-const BUILD="2026-11-27T23:08:46Z";
+const BUILD="2026-12-02T09:28:16Z";
 const cv=document.getElementById("c"),X=cv.getContext("2d");
 // ---- the game's 5x7 pixel font (font.c)
 const GL="0E11111F111111,1E11111E11111E,0E11101010110E,1E11111111111E,1F10101E10101F,1F10101E101010,0E11101711110F,1111111F111111,0E04040404040E,0702020202120C,11121418141211,1010101010101F,111B1515111111,11191513111111,0E11111111110E,1E11111E101010,0E11111115120D,1E11111E141211,0F10100E01011E,1F040404040404,1111111111110E,11111111110A04,1111111515150A,11110A040A1111,11110A04040404,1F01020408101F,0E11131519110E,040C040404040E,0E11010204081F,1E01010E01011E,02060A121F0202,1F101E0101110E,0608101E11110E,1F010204080808,0E11110E11110E,0E11110F01020C,000000000C0408,00000000000C0C,04040404040004,0E110102040004,04040800000000,0000001F000000,19190204081313,000C0C000C0C00,0004041F040400,0C12140815120D".split(",").map(h=>[0,1,2,3,4,5,6].map(i=>parseInt(h.substr(i*2,2),16)));
@@ -144,7 +144,7 @@ const up=e=>{const k=grabs.get(e.pointerId);if(!k)return;grabs.delete(e.pointerI
   else if(k.t==="key")noteOff(e.pointerId)};
 cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
 cv.addEventListener("wheel",e=>{e.preventDefault();listVel=Math.max(-9*rowh*12,Math.min(9*rowh*12,listVel+e.deltaY*(e.deltaMode?40:1)*5))},{passive:false});
-// ---- space snow (port of vessel's space.c): a storm that calms down, then random wooshes
+// ---- space snow: a storm that calms down, then random wooshes
 const SN={n:0,f:[],t:0,storm:1,wo:0,woDir:1,woAt:0,next:0,seed:2463534242};
 const srand=()=>{let r=SN.seed;r^=r<<13;r^=r>>>17;r^=r<<5;SN.seed=r>>>0;return(SN.seed&0xFFFFFF)/16777216};
 function snowInit(){SN.f=[];SN.n=Math.round(Math.min(300,Math.max(150,170*(W*H)/(360*640))));
