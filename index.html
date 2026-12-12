@@ -7,7 +7,7 @@
 </head><body><canvas id="c"></canvas>
 <script>
 const REPO="BroBordd/my-music",DIR="music",RAW=DIR+"/";
-const BUILD="2026-12-12T15:42:16Z";
+const BUILD="2026-12-12T15:45:26Z";
 const cv=document.getElementById("c"),X=cv.getContext("2d");
 // ---- the game's 5x7 pixel font (font.c)
 const GL="0E11111F111111,1E11111E11111E,0E11101010110E,1E11111111111E,1F10101E10101F,1F10101E101010,0E11101711110F,1111111F111111,0E04040404040E,0702020202120C,11121418141211,1010101010101F,111B1515111111,11191513111111,0E11111111110E,1E11111E101010,0E11111115120D,1E11111E141211,0F10100E01011E,1F040404040404,1111111111110E,11111111110A04,1111111515150A,11110A040A1111,11110A04040404,1F01020408101F,0E11131519110E,040C040404040E,0E11010204081F,1E01010E01011E,02060A121F0202,1F101E0101110E,0608101E11110E,1F010204080808,0E11110E11110E,0E11110F01020C,000000000C0408,00000000000C0C,04040404040004,0E110102040004,04040800000000,0000001F000000,19190204081313,000C0C000C0C00,0004041F040400,0C12140815120D".split(",").map(h=>[0,1,2,3,4,5,6].map(i=>parseInt(h.substr(i*2,2),16)));
@@ -25,7 +25,7 @@ let ac,gain,an,fb,tracks=[],cur=-1,buf=null,rev=null,vsd=null,pos=0,dur=0,playin
 let loading=false,scrub=null,tgt=0,sp=0,gt=0,seekF=0,listScroll=0,listVel=0;
 const BANDS=24,EQR=16,LO=48,lvl=new Float32Array(BANDS),peak=new Float32Array(BANDS),hold=new Float32Array(BANDS),nv=new Float32Array(61),dr=[0,0,0],rg=[0,0,0];
 const rate=()=>Math.pow(2,st/12);
-function ctx(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();gain=ac.createGain();gain.gain.value=vol;an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;fb=new Uint8Array(an.frequencyBinCount);gain.connect(an);an.connect(ac.destination)}if(ac.state!=="running")ac.resume()}
+function ctx(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();gain=ac.createGain();gain.gain.value=vol;an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;fb=new Uint8Array(an.frequencyBinCount);gain.connect(an);an.connect(ac.destination);warmKb()}if(ac.state!=="running")ac.resume()}
 const fmt=s=>{s=Math.max(0,s|0);return(s/60|0)+":"+String(s%60).padStart(2,"0")};
 // ---- layout (musicwin.c, full screen, no map/custom switch)
 let win={x:0,y:0,w:0,h:0},W,H,u,bt,pad,g,cell,c2,cb,R={},hi,nw,kw,kx0,eq={},rowh,lrows,dpr=1;
@@ -97,12 +97,15 @@ function parseVsd(ab){const d=new DataView(ab);if(d.getUint32(0,true)!==0x314453
 const voices=new Map();
 let nzb=null;const nz=()=>{if(!nzb){const n=Math.floor(ac.sampleRate*.08);nzb=ac.createBuffer(1,n,ac.sampleRate);const d=nzb.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1}return nzb};
 // close-miked concert grand, kept cheap: few partials per note, hard polyphony cap (oldest voice is stolen), nodes disconnected as soon as they end
+let kb=null;const kbus=()=>{if(!kb){const c=ac.createDynamicsCompressor();c.threshold.value=-18;c.knee.value=12;c.ratio.value=8;c.attack.value=.002;c.release.value=.15;c.connect(gain);kb=c}return kb};
+// run once when the audio context is born: builds the keyboard bus + noise buffer and spins the audio thread up with a silent blip, so the very first key doesn't hit a cold pipeline
+function warmKb(){try{kbus();nz();const o=ac.createOscillator(),g=ac.createGain();g.gain.value=0;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.1)}catch(_){}}
 const alive=[];
 function killV(v){const t=ac.currentTime;try{v.out.gain.cancelScheduledValues(t);v.out.gain.setValueAtTime(v.out.gain.value,t);v.out.gain.linearRampToValueAtTime(0,t+.02)}catch(_){}for(const o of v.os){try{o.stop(t+.03)}catch(_){}}}
 function noteOn(id,m){noteOff(id);ctx();while(alive.length>=10)killV(alive.shift());
-  const t=ac.currentTime,f=440*Math.pow(2,(m-69)/12),vel=.78+Math.random()*.12;
+  const t=ac.currentTime+.03,f=440*Math.pow(2,(m-69)/12),vel=.78+Math.random()*.12;
   const B=Math.min(.012,.00035*Math.pow(2,(m-48)/14)),tau1=4*Math.pow(.5,(m-36)/30);
-  const out=ac.createGain();out.gain.value=1;out.connect(gain);const os=[],v={os,out,m,n:0};alive.push(v);
+  const out=ac.createGain();out.gain.value=1;out.connect(kbus());const os=[],v={os,out,m,n:0};alive.push(v);
   const fin=()=>{if(--v.n<=0){try{out.disconnect()}catch(_){}const i=alive.indexOf(v);if(i>=0)alive.splice(i,1)}};
   const part=(fr,amp,tau,det)=>{const o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.value=fr;if(det)o.detune.value=det;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+.003);g.gain.setTargetAtTime(0,t+.004,tau);
