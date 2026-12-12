@@ -7,7 +7,7 @@
 </head><body><canvas id="c"></canvas>
 <script>
 const REPO="BroBordd/my-music",DIR="music",RAW=DIR+"/";
-const BUILD="2026-12-12T15:45:26Z";
+const BUILD="2026-12-12T15:48:43Z";
 const cv=document.getElementById("c"),X=cv.getContext("2d");
 // ---- the game's 5x7 pixel font (font.c)
 const GL="0E11111F111111,1E11111E11111E,0E11101010110E,1E11111111111E,1F10101E10101F,1F10101E101010,0E11101711110F,1111111F111111,0E04040404040E,0702020202120C,11121418141211,1010101010101F,111B1515111111,11191513111111,0E11111111110E,1E11111E101010,0E11111115120D,1E11111E141211,0F10100E01011E,1F040404040404,1111111111110E,11111111110A04,1111111515150A,11110A040A1111,11110A04040404,1F01020408101F,0E11131519110E,040C040404040E,0E11010204081F,1E01010E01011E,02060A121F0202,1F101E0101110E,0608101E11110E,1F010204080808,0E11110E11110E,0E11110F01020C,000000000C0408,00000000000C0C,04040404040004,0E110102040004,04040800000000,0000001F000000,19190204081313,000C0C000C0C00,0004041F040400,0C12140815120D".split(",").map(h=>[0,1,2,3,4,5,6].map(i=>parseInt(h.substr(i*2,2),16)));
@@ -95,30 +95,41 @@ function parseVsd(ab){const d=new DataView(ab);if(d.getUint32(0,true)!==0x314453
   for(let i=0;i<m;i++,o+=6)H.push([d.getUint32(o,true)/1e3,Math.min(2,d.getUint8(o+4)),d.getUint8(o+5)/255]);N.sort((a,b)=>a[0]-b[0]);H.sort((a,b)=>a[0]-b[0]);return{N,H,md:md/1e3}}
 // ---- the little keyboard synth
 const voices=new Map();
-let nzb=null;const nz=()=>{if(!nzb){const n=Math.floor(ac.sampleRate*.08);nzb=ac.createBuffer(1,n,ac.sampleRate);const d=nzb.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1}return nzb};
-// close-miked concert grand, kept cheap: few partials per note, hard polyphony cap (oldest voice is stolen), nodes disconnected as soon as they end
-let kb=null;const kbus=()=>{if(!kb){const c=ac.createDynamicsCompressor();c.threshold.value=-18;c.knee.value=12;c.ratio.value=8;c.attack.value=.002;c.release.value=.15;c.connect(gain);kb=c}return kb};
-// run once when the audio context is born: builds the keyboard bus + noise buffer and spins the audio thread up with a silent blip, so the very first key doesn't hit a cold pipeline
-function warmKb(){try{kbus();nz();const o=ac.createOscillator(),g=ac.createGain();g.gain.value=0;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.1)}catch(_){}}
-const alive=[];
-function killV(v){const t=ac.currentTime;try{v.out.gain.cancelScheduledValues(t);v.out.gain.setValueAtTime(v.out.gain.value,t);v.out.gain.linearRampToValueAtTime(0,t+.02)}catch(_){}for(const o of v.os){try{o.stop(t+.03)}catch(_){}}}
-function noteOn(id,m){noteOff(id);ctx();while(alive.length>=10)killV(alive.shift());
-  const t=ac.currentTime+.03,f=440*Math.pow(2,(m-69)/12),vel=.78+Math.random()*.12;
-  const B=Math.min(.012,.00035*Math.pow(2,(m-48)/14)),tau1=4*Math.pow(.5,(m-36)/30);
-  const out=ac.createGain();out.gain.value=1;out.connect(kbus());const os=[],v={os,out,m,n:0};alive.push(v);
-  const fin=()=>{if(--v.n<=0){try{out.disconnect()}catch(_){}const i=alive.indexOf(v);if(i>=0)alive.splice(i,1)}};
-  const part=(fr,amp,tau,det)=>{const o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.value=fr;if(det)o.detune.value=det;
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+.003);g.gain.setTargetAtTime(0,t+.004,tau);
-    o.connect(g);g.connect(out);o.onended=fin;v.n++;o.start(t);o.stop(t+tau*7+.3);os.push(o)};
+// close-miked concert grand. Each note is synthesized ONCE (additive partials, inharmonic, twin-string beating, hammer thump) into a sample buffer by a Web Worker
+// at startup, then a key press is just one buffer source: the audio thread does almost no work, so spam-sliding can't overload it.
+function pianoNote(m,sr){
+  const f=440*Math.pow(2,(m-69)/12),B=Math.min(.012,.00035*Math.pow(2,(m-48)/14)),tau1=4*Math.pow(.5,(m-36)/30);
+  const dur=Math.min(3.4,tau1*2+.6),N=Math.floor(dur*sr),y=new Float64Array(N),att=Math.floor(.003*sr);
+  const add=(fr,amp,tau,cents,ph)=>{const w=2*Math.PI*fr*Math.pow(2,cents/1200)/sr,c=2*Math.cos(w),d=Math.exp(-1/(sr*tau));let s0=Math.sin(ph),s1=Math.sin(w+ph),e=amp;
+    for(let n=0;n<N;n++){y[n]+=e*(n<att?n/att:1)*s0;const s2=c*s1-s0;s0=s1;s1=s2;e*=d}};
   const K=m<60?10:m<84?7:4;
-  for(let k=1;k<=K;k++){const fr=f*k*Math.sqrt(1+B*k*k);if(fr>12000)break;
-    const a=.2*(.25+Math.abs(Math.sin(k*Math.PI/8)))/Math.pow(k,1.05)*(k===1?1.15:1),tk=tau1/(1+.55*(k-1));
-    if(k===1){part(fr,a*.6,tk,-1.2);part(fr,a*.45,tk*2.4,1.4)}else part(fr,a,tk,0)}
-  const n=ac.createBufferSource(),bp=ac.createBiquadFilter(),ng=ac.createGain();n.buffer=nz();bp.type="bandpass";bp.frequency.value=Math.min(5000,f*2.5+400);bp.Q.value=.7;
-  ng.gain.setValueAtTime(.16*vel,t);ng.gain.setTargetAtTime(0,t,.012);n.connect(bp);bp.connect(ng);ng.connect(out);n.onended=fin;v.n++;n.start(t);n.stop(t+.08);
-  voices.set(id,v)}
+  for(let k=1;k<=K;k++){const fr=f*k*Math.sqrt(1+B*k*k);if(fr>10000)break;
+    const a=.2*(.25+Math.abs(Math.sin(k*Math.PI/8)))/Math.pow(k,1.05)*(k===1?1.15:1),tk=tau1/(1+.55*(k-1)),ph=k===1?0:Math.random()*6.2832;
+    if(k===1){add(fr,a*.6,tk,-1.2,ph);add(fr,a*.45,tk*2.4,1.4,ph)}else add(fr,a,tk,0,ph)}
+  {const fc=Math.min(4800,f*2.5+400),w0=2*Math.PI*fc/sr,al=Math.sin(w0)/1.4,a0=1+al,b0=al/a0,b2=-al/a0,a1=-2*Math.cos(w0)/a0,a2=(1-al)/a0,L=Math.min(N,Math.floor(.08*sr));
+    let sd=12345+m,x1=0,x2=0,y1=0,y2=0;for(let i=0;i<L;i++){sd=(sd*1664525+1013904223)>>>0;const x=sd/2147483648-1,v=b0*x+b2*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=v;y[i]+=v*.14*Math.exp(-i/(sr*.012))}}
+  let pk=1e-9;for(let i=0;i<N;i++){const v=Math.abs(y[i]);if(v>pk)pk=v}
+  const g=.42/pk,fl=Math.floor(.25*sr),o=new Float32Array(N);
+  for(let i=0;i<N;i++){let v=y[i]*g;if(i>N-fl)v*=.5+.5*Math.cos(Math.PI*(i-(N-fl))/fl);o[i]=v}
+  return o}
+const kbuf=new Map();let pw=null;
+function toBuf(m,a){const b=ac.createBuffer(1,a.length,24000);b.copyToChannel(a,0);kbuf.set(m,b);return b}
+const getBuf=m=>kbuf.get(m)||toBuf(m,pianoNote(m,24000));
+function startKw(){if(pw)return;
+  try{pw=new Worker(URL.createObjectURL(new Blob(["const pianoNote="+pianoNote.toString()+";onmessage=()=>{for(let m=48;m<=108;m++){const a=pianoNote(m,24000);postMessage({m,a},[a.buffer])}}"],{type:"text/javascript"})));
+    pw.onmessage=e=>{if(!kbuf.has(e.data.m))toBuf(e.data.m,e.data.a);if(kbuf.size>=61){pw.terminate()}};pw.postMessage(0)}
+  catch(_){pw=1;let m=47;const step=()=>{if(++m<=108){getBuf(m);setTimeout(step,25)}};setTimeout(step,300)}}
+let kb=null;const kbus=()=>{if(!kb){const c=ac.createDynamicsCompressor();c.threshold.value=-18;c.knee.value=12;c.ratio.value=8;c.attack.value=.002;c.release.value=.15;c.connect(gain);kb=c}return kb};
+// run once when the audio context is born: builds the keyboard bus, starts rendering the piano notes, and spins the audio thread up with a silent blip
+function warmKb(){try{kbus();startKw();const o=ac.createOscillator(),g=ac.createGain();g.gain.value=0;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.1)}catch(_){}}
+const alive=[];
+function killV(v){const t=ac.currentTime;try{v.out.gain.cancelScheduledValues(t);v.out.gain.setValueAtTime(v.out.gain.value,t);v.out.gain.linearRampToValueAtTime(0,t+.02);v.s.stop(t+.03)}catch(_){}}
+function noteOn(id,m){noteOff(id);ctx();while(alive.length>=12)killV(alive.shift());
+  const s=ac.createBufferSource(),out=ac.createGain();s.buffer=getBuf(m);out.gain.value=1;s.connect(out);out.connect(kbus());
+  const v={s,out,m};alive.push(v);s.onended=()=>{try{out.disconnect()}catch(_){}const i=alive.indexOf(v);if(i>=0)alive.splice(i,1)};
+  s.start(ac.currentTime+.01);voices.set(id,v)}
 function noteOff(id){const v=voices.get(id);if(!v)return;const t=ac.currentTime;v.out.gain.cancelScheduledValues(t);v.out.gain.setValueAtTime(v.out.gain.value,t);v.out.gain.setTargetAtTime(0,t,.05);
-  for(const o of v.os){try{o.stop(t+.3)}catch(_){}}voices.delete(id)}
+  try{v.s.stop(t+.3)}catch(_){}voices.delete(id)}
 const held=m=>{for(const v of voices.values())if(v.m===m)return true;return false};
 // ---- input
 const grabs=new Map();const kwid=()=>Math.max(4,Math.round(7*u));
@@ -138,7 +149,7 @@ cv.addEventListener("pointermove",e=>{const k=grabs.get(e.pointerId);if(!k)retur
   if(k.t==="vol")setVol(x);else if(k.t==="pit")setPit(x);else if(k.t==="seek"){seekF=fx(R.seek,x);tgt=seekF*dur}
   else if(k.t==="list"){if(Math.abs(y-k.y0)>10)k.moved=1;if(k.moved){const now=performance.now(),d=Math.max(1,now-k.lt)/1e3,v=-(y-k.ly)/d;listScroll=Math.min(scrollMax(),Math.max(0,listScroll-(y-k.ly)));listVel=listVel*.6+v*.4;k.lt=now}k.ly=y}
   else if(k.t==="key"){const m=keyAt(x,y),pid=e.pointerId,v=voices.get(pid);if(m>=0&&(!v||v.m!==m)){const now=performance.now();clearTimeout(k.tm);
-    if(now-k.lt>=45){k.lt=now;noteOn(pid,m)}else k.tm=setTimeout(()=>{if(grabs.get(pid)!==k)return;const v2=voices.get(pid);if(!v2||v2.m!==m){k.lt=performance.now();noteOn(pid,m)}},45)}}});
+    if(now-k.lt>=35){k.lt=now;noteOn(pid,m)}else k.tm=setTimeout(()=>{if(grabs.get(pid)!==k)return;const v2=voices.get(pid);if(!v2||v2.m!==m){k.lt=performance.now();noteOn(pid,m)}},35)}}});
 const up=e=>{const k=grabs.get(e.pointerId);if(!k)return;grabs.delete(e.pointerId);const x=e.clientX,y=e.clientY,inside=e.type==="pointerup";
   if(k.t==="pause"&&inside&&inr(R.pause,x,y))playing?pause():play();
   else if(k.t==="loop"&&inside&&inr(R.loop,x,y)){loop=!loop;if(src)src.loop=loop;if(el)el.loop=loop}
