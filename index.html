@@ -7,7 +7,7 @@
 </head><body><canvas id="c"></canvas>
 <script>
 const REPO="BroBordd/my-music",DIR="music",RAW=DIR+"/";
-const BUILD="2026-12-12T15:48:43Z";
+const BUILD="2026-12-12T16:13:30Z";
 const cv=document.getElementById("c"),X=cv.getContext("2d");
 // ---- the game's 5x7 pixel font (font.c)
 const GL="0E11111F111111,1E11111E11111E,0E11101010110E,1E11111111111E,1F10101E10101F,1F10101E101010,0E11101711110F,1111111F111111,0E04040404040E,0702020202120C,11121418141211,1010101010101F,111B1515111111,11191513111111,0E11111111110E,1E11111E101010,0E11111115120D,1E11111E141211,0F10100E01011E,1F040404040404,1111111111110E,11111111110A04,1111111515150A,11110A040A1111,11110A04040404,1F01020408101F,0E11131519110E,040C040404040E,0E11010204081F,1E01010E01011E,02060A121F0202,1F101E0101110E,0608101E11110E,1F010204080808,0E11110E11110E,0E11110F01020C,000000000C0408,00000000000C0C,04040404040004,0E110102040004,04040800000000,0000001F000000,19190204081313,000C0C000C0C00,0004041F040400,0C12140815120D".split(",").map(h=>[0,1,2,3,4,5,6].map(i=>parseInt(h.substr(i*2,2),16)));
@@ -25,14 +25,14 @@ let ac,gain,an,fb,tracks=[],cur=-1,buf=null,rev=null,vsd=null,pos=0,dur=0,playin
 let loading=false,scrub=null,tgt=0,sp=0,gt=0,seekF=0,listScroll=0,listVel=0;
 const BANDS=24,EQR=16,LO=48,lvl=new Float32Array(BANDS),peak=new Float32Array(BANDS),hold=new Float32Array(BANDS),nv=new Float32Array(61),dr=[0,0,0],rg=[0,0,0];
 const rate=()=>Math.pow(2,st/12);
-function ctx(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();gain=ac.createGain();gain.gain.value=vol;an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;fb=new Uint8Array(an.frequencyBinCount);gain.connect(an);an.connect(ac.destination);warmKb()}if(ac.state!=="running")ac.resume()}
+function ctx(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();gain=ac.createGain();gain.gain.value=vol;an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;fb=new Uint8Array(an.frequencyBinCount);gain.connect(an);an.connect(ac.destination)}if(ac.state!=="running")ac.resume()}
 const fmt=s=>{s=Math.max(0,s|0);return(s/60|0)+":"+String(s%60).padStart(2,"0")};
 // ---- layout (musicwin.c, full screen, no map/custom switch)
 let win={x:0,y:0,w:0,h:0},W,H,u,bt,pad,g,cell,c2,cb,R={},hi,nw,kw,kx0,eq={},rowh,lrows,dpr=1;
 const WI=[0,-1,1,-1,2,3,-1,4,-1,5,-1,6],isW=m=>WI[m%12]>=0,wIdx=m=>((m-LO)/12|0)*7+WI[m%12];
 function layout(){const ow=W,oh=H;dpr=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;X.setTransform(dpr,0,0,dpr,0,0);
   u=Math.min(W,H)/360;const I=Math.round;bt=Math.max(1,I(1.5*u));pad=Math.max(3,I(6*u));g=Math.max(2,I(3*u));cell=Math.max(2,I(1.7*u));c2=Math.max(2,I(1.3*u));cb=Math.max(8,I(14*u));
-  const m=Math.max(4,I(8*u)),land=W>H;hi=land?108:96;nw=wIdx(hi)+1;const hdr=pad+th(cell)+cell*2+th(cell)+pad,laneH=th(c2)+g+I(28*u),hintH=th(c2)+g,ctrl=Math.max(18,I(28*u));rowh=Math.max(th(c2)+4,I(18*u));
+  const m=Math.max(4,I(8*u)),land=W>H;hi=land?108:96;nw=wIdx(hi)+1;const hdr=pad+th(cell)+cell*2+th(cell)+pad,laneH=th(c2)+g+I(28*u),hintH=0,ctrl=Math.max(18,I(28*u));rowh=Math.max(th(c2)+4,I(18*u));
   const fh=2*th(c2)+g*5,avail=H-2*m-fh,ix=m+pad,iw=W-2*m-2*pad;let pianoH=I(80*u),eqH=I(110*u),full;
   const place=(x,y,cw)=>{eq.bg=Math.max(1,Math.floor(eq.q/3));eq.bw=Math.max(1,Math.floor((cw-(BANDS-1)*eq.bg)/BANDS));const ew=BANDS*eq.bw+(BANDS-1)*eq.bg;eq.x=x+Math.floor((cw-ew)/2);eq.y=y;eq.h=eqH;y+=eqH+pad;
     R.pause={x,y,w:ctrl,h:ctrl};const sw=cw-ctrl-g*2,half=Math.floor((sw-g*2)/2);R.vol={x:x+ctrl+g*2,y,w:half,h:ctrl};R.pit={x:R.vol.x+half+g*2,y,w:sw-half-g*2,h:ctrl};y+=ctrl+pad;
@@ -69,7 +69,6 @@ function mkRows(){rows=[];let L=-1;tracks.forEach((t,i)=>{if(t.lv!==L){L=t.lv;ro
 function prep(){tracks.forEach(t=>{const m=LVMAP[String(t.name).toUpperCase()];t.lv=m?m[0]:8;t.o=m?m[1]:0});tracks.sort((a,b)=>b.lv-a.lv||a.o-b.o||(String(a.name)<String(b.name)?-1:1));mkRows()}
 function scrollMax(){const m=Math.max(0,rows.length*rowh-(R.list.h-2*bt));listScroll=Math.min(listScroll,m);return m}
 const wr=m=>({x:kx0+wIdx(m)*kw,y:R.piano.y,w:kw,h:R.piano.h}),br=m=>{const bw=Math.floor(kw*.62),bh=Math.floor(R.piano.h*.62),b=kx0+(wIdx(m-1)+1)*kw;return{x:b-Math.floor(bw/2),y:R.piano.y,w:bw,h:bh}};
-const keyAt=(x,y)=>{for(let m=LO;m<=hi;m++)if(!isW(m)&&inr(br(m),x,y))return m;for(let m=LO;m<=hi;m++)if(isW(m)&&inr(wr(m),x,y))return m;return-1};
 // ---- playback + tape scrub
 let el=null,elNode=null;
 function stopSrc(){if(src){src.onended=null;try{src.stop()}catch(e){}src=null}}
@@ -93,44 +92,6 @@ async function load(i,auto){const id=++loadId;loading=true;stopSrc();dropEl();pl
 function parseVsd(ab){const d=new DataView(ab);if(d.getUint32(0,true)!==0x31445356)return null;const n=d.getUint32(4,true),m=d.getUint32(8,true),N=[],H=[];let o=16,md=0;
   for(let i=0;i<n;i++,o+=8){let p=d.getUint8(o+6);while(p<48)p+=12;while(p>=109)p-=12;const du=Math.max(30,d.getUint16(o+4,true));md=Math.max(md,du);N.push([d.getUint32(o,true)/1e3,du/1e3,p,d.getUint8(o+7)/255])}
   for(let i=0;i<m;i++,o+=6)H.push([d.getUint32(o,true)/1e3,Math.min(2,d.getUint8(o+4)),d.getUint8(o+5)/255]);N.sort((a,b)=>a[0]-b[0]);H.sort((a,b)=>a[0]-b[0]);return{N,H,md:md/1e3}}
-// ---- the little keyboard synth
-const voices=new Map();
-// close-miked concert grand. Each note is synthesized ONCE (additive partials, inharmonic, twin-string beating, hammer thump) into a sample buffer by a Web Worker
-// at startup, then a key press is just one buffer source: the audio thread does almost no work, so spam-sliding can't overload it.
-function pianoNote(m,sr){
-  const f=440*Math.pow(2,(m-69)/12),B=Math.min(.012,.00035*Math.pow(2,(m-48)/14)),tau1=4*Math.pow(.5,(m-36)/30);
-  const dur=Math.min(3.4,tau1*2+.6),N=Math.floor(dur*sr),y=new Float64Array(N),att=Math.floor(.003*sr);
-  const add=(fr,amp,tau,cents,ph)=>{const w=2*Math.PI*fr*Math.pow(2,cents/1200)/sr,c=2*Math.cos(w),d=Math.exp(-1/(sr*tau));let s0=Math.sin(ph),s1=Math.sin(w+ph),e=amp;
-    for(let n=0;n<N;n++){y[n]+=e*(n<att?n/att:1)*s0;const s2=c*s1-s0;s0=s1;s1=s2;e*=d}};
-  const K=m<60?10:m<84?7:4;
-  for(let k=1;k<=K;k++){const fr=f*k*Math.sqrt(1+B*k*k);if(fr>10000)break;
-    const a=.2*(.25+Math.abs(Math.sin(k*Math.PI/8)))/Math.pow(k,1.05)*(k===1?1.15:1),tk=tau1/(1+.55*(k-1)),ph=k===1?0:Math.random()*6.2832;
-    if(k===1){add(fr,a*.6,tk,-1.2,ph);add(fr,a*.45,tk*2.4,1.4,ph)}else add(fr,a,tk,0,ph)}
-  {const fc=Math.min(4800,f*2.5+400),w0=2*Math.PI*fc/sr,al=Math.sin(w0)/1.4,a0=1+al,b0=al/a0,b2=-al/a0,a1=-2*Math.cos(w0)/a0,a2=(1-al)/a0,L=Math.min(N,Math.floor(.08*sr));
-    let sd=12345+m,x1=0,x2=0,y1=0,y2=0;for(let i=0;i<L;i++){sd=(sd*1664525+1013904223)>>>0;const x=sd/2147483648-1,v=b0*x+b2*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=v;y[i]+=v*.14*Math.exp(-i/(sr*.012))}}
-  let pk=1e-9;for(let i=0;i<N;i++){const v=Math.abs(y[i]);if(v>pk)pk=v}
-  const g=.42/pk,fl=Math.floor(.25*sr),o=new Float32Array(N);
-  for(let i=0;i<N;i++){let v=y[i]*g;if(i>N-fl)v*=.5+.5*Math.cos(Math.PI*(i-(N-fl))/fl);o[i]=v}
-  return o}
-const kbuf=new Map();let pw=null;
-function toBuf(m,a){const b=ac.createBuffer(1,a.length,24000);b.copyToChannel(a,0);kbuf.set(m,b);return b}
-const getBuf=m=>kbuf.get(m)||toBuf(m,pianoNote(m,24000));
-function startKw(){if(pw)return;
-  try{pw=new Worker(URL.createObjectURL(new Blob(["const pianoNote="+pianoNote.toString()+";onmessage=()=>{for(let m=48;m<=108;m++){const a=pianoNote(m,24000);postMessage({m,a},[a.buffer])}}"],{type:"text/javascript"})));
-    pw.onmessage=e=>{if(!kbuf.has(e.data.m))toBuf(e.data.m,e.data.a);if(kbuf.size>=61){pw.terminate()}};pw.postMessage(0)}
-  catch(_){pw=1;let m=47;const step=()=>{if(++m<=108){getBuf(m);setTimeout(step,25)}};setTimeout(step,300)}}
-let kb=null;const kbus=()=>{if(!kb){const c=ac.createDynamicsCompressor();c.threshold.value=-18;c.knee.value=12;c.ratio.value=8;c.attack.value=.002;c.release.value=.15;c.connect(gain);kb=c}return kb};
-// run once when the audio context is born: builds the keyboard bus, starts rendering the piano notes, and spins the audio thread up with a silent blip
-function warmKb(){try{kbus();startKw();const o=ac.createOscillator(),g=ac.createGain();g.gain.value=0;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.1)}catch(_){}}
-const alive=[];
-function killV(v){const t=ac.currentTime;try{v.out.gain.cancelScheduledValues(t);v.out.gain.setValueAtTime(v.out.gain.value,t);v.out.gain.linearRampToValueAtTime(0,t+.02);v.s.stop(t+.03)}catch(_){}}
-function noteOn(id,m){noteOff(id);ctx();while(alive.length>=12)killV(alive.shift());
-  const s=ac.createBufferSource(),out=ac.createGain();s.buffer=getBuf(m);out.gain.value=1;s.connect(out);out.connect(kbus());
-  const v={s,out,m};alive.push(v);s.onended=()=>{try{out.disconnect()}catch(_){}const i=alive.indexOf(v);if(i>=0)alive.splice(i,1)};
-  s.start(ac.currentTime+.01);voices.set(id,v)}
-function noteOff(id){const v=voices.get(id);if(!v)return;const t=ac.currentTime;v.out.gain.cancelScheduledValues(t);v.out.gain.setValueAtTime(v.out.gain.value,t);v.out.gain.setTargetAtTime(0,t,.05);
-  try{v.s.stop(t+.3)}catch(_){}voices.delete(id)}
-const held=m=>{for(const v of voices.values())if(v.m===m)return true;return false};
 // ---- input
 const grabs=new Map();const kwid=()=>Math.max(4,Math.round(7*u));
 const fx=(r,x)=>Math.min(1,Math.max(0,(x-(r.x+kwid()/2))/(r.w-kwid())));
@@ -143,20 +104,16 @@ cv.addEventListener("pointerdown",e=>{const x=e.clientX,y=e.clientY,id=e.pointer
   else if(inr(R.seek,x,y)&&dur>0&&!buf){scrub={was:playing,plain:1};seekF=fx(R.seek,x);grabs.set(id,{t:"seek"})}
   else if(inr(R.seek,x,y)&&dur>0){stopSrc();scrub={was:playing};seekF=fx(R.seek,x);tgt=pos=seekF*dur;sp=0;gt=0;mkRev();grabs.set(id,{t:"seek"})}
   else if(inr(R.loop,x,y)){grabs.set(id,{t:"loop"})}
-  else if(inr(R.list,x,y)){grabs.set(id,{t:"list",y0:y,ly:y,lt:performance.now(),moved:0,row:Math.floor((y-R.list.y-bt+listScroll)/rowh)});listVel=0}
-  else{const m=keyAt(x,y);if(m>=0){grabs.set(id,{t:"key",lt:performance.now()});noteOn(id,m)}}});
+  else if(inr(R.list,x,y)){grabs.set(id,{t:"list",y0:y,ly:y,lt:performance.now(),moved:0,row:Math.floor((y-R.list.y-bt+listScroll)/rowh)});listVel=0}});
 cv.addEventListener("pointermove",e=>{const k=grabs.get(e.pointerId);if(!k)return;const x=e.clientX,y=e.clientY;
   if(k.t==="vol")setVol(x);else if(k.t==="pit")setPit(x);else if(k.t==="seek"){seekF=fx(R.seek,x);tgt=seekF*dur}
-  else if(k.t==="list"){if(Math.abs(y-k.y0)>10)k.moved=1;if(k.moved){const now=performance.now(),d=Math.max(1,now-k.lt)/1e3,v=-(y-k.ly)/d;listScroll=Math.min(scrollMax(),Math.max(0,listScroll-(y-k.ly)));listVel=listVel*.6+v*.4;k.lt=now}k.ly=y}
-  else if(k.t==="key"){const m=keyAt(x,y),pid=e.pointerId,v=voices.get(pid);if(m>=0&&(!v||v.m!==m)){const now=performance.now();clearTimeout(k.tm);
-    if(now-k.lt>=35){k.lt=now;noteOn(pid,m)}else k.tm=setTimeout(()=>{if(grabs.get(pid)!==k)return;const v2=voices.get(pid);if(!v2||v2.m!==m){k.lt=performance.now();noteOn(pid,m)}},35)}}});
+  else if(k.t==="list"){if(Math.abs(y-k.y0)>10)k.moved=1;if(k.moved){const now=performance.now(),d=Math.max(1,now-k.lt)/1e3,v=-(y-k.ly)/d;listScroll=Math.min(scrollMax(),Math.max(0,listScroll-(y-k.ly)));listVel=listVel*.6+v*.4;k.lt=now}k.ly=y}});
 const up=e=>{const k=grabs.get(e.pointerId);if(!k)return;grabs.delete(e.pointerId);const x=e.clientX,y=e.clientY,inside=e.type==="pointerup";
   if(k.t==="pause"&&inside&&inr(R.pause,x,y))playing?pause():play();
   else if(k.t==="loop"&&inside&&inr(R.loop,x,y)){loop=!loop;if(src)src.loop=loop;if(el)el.loop=loop}
   else if(k.t==="seek"&&scrub&&scrub.plain){scrub=null;if(inside&&el){const t=Math.min(dur-.01,Math.max(0,fx(R.seek,x)*dur));el.currentTime=t;pos=t}switchOver()}
   else if(k.t==="seek"&&scrub){const w=scrub.was;scrub=null;if(inside){pos=Math.min(dur-.01,Math.max(0,fx(R.seek,x)*dur))}if(w)play()}
-  else if(k.t==="list"){if(k.moved){if(performance.now()-k.lt>90)listVel=0;const cap=9*rowh*12;listVel=Math.max(-cap,Math.min(cap,listVel))}else if(inside&&k.row>=0&&k.row<rows.length){const rw=rows[k.row];if(rw.h){open.has(rw.h)?open.delete(rw.h):open.add(rw.h);mkRows()}else if(rw.i!==cur)load(rw.i,true)}}
-  else if(k.t==="key"){clearTimeout(k.tm);noteOff(e.pointerId)}};
+  else if(k.t==="list"){if(k.moved){if(performance.now()-k.lt>90)listVel=0;const cap=9*rowh*12;listVel=Math.max(-cap,Math.min(cap,listVel))}else if(inside&&k.row>=0&&k.row<rows.length){const rw=rows[k.row];if(rw.h){open.has(rw.h)?open.delete(rw.h):open.add(rw.h);mkRows()}else if(rw.i!==cur)load(rw.i,true)}}};
 cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
 cv.addEventListener("wheel",e=>{e.preventDefault();listVel=Math.max(-9*rowh*12,Math.min(9*rowh*12,listVel+e.deltaY*(e.deltaMode?40:1)*5))},{passive:false});
 // ---- space snow: a storm that calms down, then random wooshes
@@ -225,12 +182,11 @@ function draw(dt){X.clearRect(0,0,W,H);snowDraw();F(win.x,win.y,win.w,win.h,WH,.
     t=d.getUTCHours()+":"+String(d.getUTCMinutes()).padStart(2,"0")+" "+d.getUTCDate()+" "+M[d.getUTCMonth()]+" "+d.getUTCFullYear()+" GMT+2",a="LAST UPDATED",
     lh=th(c2),y0=win.y+win.h+g*2>H-2*lh-g*3?Math.max(g,win.y-2*lh-g*3):win.y+win.h+g*2;
     T(a,Math.floor((W-tw(a,c2))/2),y0,c2,GREY);T(t,Math.floor((W-tw(t,c2))/2),y0+lh+g,c2,HELD)}
-  T("TAP OR SLIDE ON THE KEYS TO PLAY",R.hint.x,R.hint.y,c2,GREY);
   // piano
   {const cl=Math.max(1,Math.round(u)),sep=kw>=6?1:0,rc=m=>m<60?BASS:m<84?MID:LEAD,P=R.piano;
-   for(let m=LO;m<=hi;m++){if(!isW(m))continue;const q=wr(m);let a=nv[m-LO];a=a>1?1:Math.pow(a,.7);let c=mix([236,238,246],rc(m),a);if(held(m))c=HELD;F(q.x,q.y,q.w,q.h,[10,12,24]);F(q.x+sep,q.y,q.w-sep,q.h-sep,c);
+   for(let m=LO;m<=hi;m++){if(!isW(m))continue;const q=wr(m);let a=nv[m-LO];a=a>1?1:Math.pow(a,.7);let c=mix([236,238,246],rc(m),a);F(q.x,q.y,q.w,q.h,[10,12,24]);F(q.x+sep,q.y,q.w-sep,q.h-sep,c);
     if(m%12===0&&kw>=8*cl){const s="C"+(m/12-1);T(s,q.x+Math.floor((q.w-tw(s,cl))/2),q.y+q.h-th(cl)-cl*2,cl,[70,76,104])}}
-   for(let m=LO;m<=hi;m++){if(isW(m))continue;const q=br(m);let a=nv[m-LO];a=a>1?1:Math.pow(a,.7);let c=mix([24,26,40],rc(m),a);if(held(m))c=HELD;F(q.x-1,q.y,q.w+2,q.h+1,[0,0,0]);F(q.x,q.y,q.w,q.h,c)}}
+   for(let m=LO;m<=hi;m++){if(isW(m))continue;const q=br(m);let a=nv[m-LO];a=a>1?1:Math.pow(a,.7);let c=mix([24,26,40],rc(m),a);F(q.x-1,q.y,q.w+2,q.h+1,[0,0,0]);F(q.x,q.y,q.w,q.h,c)}}
 }
 // ---- per frame
 function update(dt,pv){
